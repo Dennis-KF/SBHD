@@ -378,13 +378,17 @@
             display: block;
             width: 100%;
             height: 100vh;
-            min-height: 800px;
+            min-height: 640px;
             border: 0;
             background: #fff;
             pointer-events: none;
+            overflow: auto;
+            -webkit-overflow-scrolling: touch;
         }
         #reports #transit-app.transit-live {
             pointer-events: auto;
+            overflow: auto !important;
+            -webkit-overflow-scrolling: touch;
         }
         @media (max-width: 900px) {
             #pdf-embed-host,
@@ -1491,7 +1495,7 @@
             </div>
 
             <div id="report-viewer" class="mt-2">
-                <iframe id="transit-app" src="https://app.sbhd.net/preview/" title="Transit reports" allow="autoplay; web-share" scrolling="no" loading="eager" width="100%" style="width:100%;border:0;display:block;min-height:640px;height:800px;overflow:hidden;"></iframe>
+                <iframe id="transit-app" src="https://app.sbhd.net/preview/" title="Transit reports" allow="autoplay; web-share" scrolling="yes" loading="eager" width="100%" style="width:100%;border:0;display:block;min-height:640px;height:800px;overflow:auto;-webkit-overflow-scrolling:touch;"></iframe>
                 <script src="js/hdta-embed.js" defer></script>
             </div>
 
