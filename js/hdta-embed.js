@@ -1,13 +1,13 @@
 /**
  * SBHD embed helper for the HDTA preview iframe (#transit-app).
- * Listens only to messages from https://hdta-6-6.vercel.app.
+ * Listens only to messages from https://app.sbhd.net.
  * Sets the iframe height so the page scrolls as one, and honors
  * in-app scroll requests with the sticky menu offset.
  */
 (function () {
   'use strict';
 
-  var APP_ORIGIN = (window.HDTA_EMBED_APP_ORIGIN || 'https://hdta-6-6.vercel.app').replace(/\/$/, '');
+  var APP_ORIGIN = (window.HDTA_EMBED_APP_ORIGIN || 'https://app.sbhd.net').replace(/\/$/, '');
   var frame = document.getElementById('transit-app');
   if (!frame) return;
 
