@@ -330,36 +330,6 @@
             border-color: var(--color-navy);
             font-weight: 600;
         }
-        #analyzer-app .member-wrap { display: inline-flex; align-items: center; gap: 2px; }
-        #analyzer-app button.member-remove {
-            border: 1px solid #fecaca;
-            background: #fee2e2;
-            color: #991b1b;
-            border-radius: 50%;
-            width: 28px;
-            height: 28px;
-            min-width: 28px;
-            min-height: 28px;
-            font-size: 14px;
-            font-weight: 700;
-            padding: 0;
-            line-height: 1;
-            -webkit-tap-highlight-color: transparent;
-            touch-action: manipulation;
-        }
-        #analyzer-app button.add-member {
-            border-radius: 8px;
-            border: 1px dashed var(--color-gold-deep);
-            padding: 10px 14px;
-            min-height: 44px;
-            background: var(--color-cream);
-            color: var(--color-navy);
-            font-weight: 600;
-            -webkit-tap-highlight-color: transparent;
-            touch-action: manipulation;
-        }
-        #analyzer-app button.add-member:active { opacity: .85; }
-        #analyzer-app #importStatus { margin-top: 8px; color: #dc2626; font-size: .92rem; min-height: 1.1em; }
         #reportDisplay {
             display: none !important;
         }
@@ -567,11 +537,8 @@
     <div class="actions">
       <button type="button" id="allMembers">All members</button>
       <button type="button" class="quiet" id="clearMembers">Clear members</button>
-      <button type="button" class="add-member" id="addMemberBtn">+ Add Member (.docx)</button>
-      <input type="file" id="memberFileInput" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
     </div>
     <div class="row" id="memberBox"></div>
-    <div id="importStatus"></div>
     <div class="actions">
       <button type="button" class="primary" id="reportBtn">Report — download .docx</button>
       <button type="button" class="primary" id="reportPdfBtn">Report — download PDF</button>
@@ -1942,9 +1909,6 @@ const INDIV_KEYS = ["Knowing", "Centering"];
 const COLL_KEYS = ["Understanding", "Sensing"];
 const TRIB_KEYS = ["Ego", "Defence"];
 const TRIB_LABEL = { Ego: "Ego", Defence: "Defense" };
-const IMPORT_LS_KEY = "cep_imported_members_v1";
-const BUILTIN_MEMBERS = PROGRAM_DATA.members.slice();
-let importedMemberNames = [];
 
 function showTip(key) {
   const title = TRIB_LABEL[key] || key;
@@ -2008,513 +1972,6 @@ function allMemberNames() {
   return PROGRAM_DATA.members.slice();
 }
 
-function isImportedMember(name) {
-  return importedMemberNames.indexOf(name) >= 0;
-}
-
-function setImportStatus(msg, isError) {
-  const el = document.getElementById("importStatus");
-  if (!el) return;
-  el.textContent = msg || "";
-  el.style.color = isError ? "#9b2c2c" : "var(--muted)";
-}
-
-function saveImportedMembers() {
-  const payload = [];
-  for (const name of importedMemberNames) {
-    const views = {};
-    for (const c of PROGRAM_DATA.centers) {
-      const key = name + "::" + c;
-      if (PROGRAM_DATA.views[key]) views[key] = PROGRAM_DATA.views[key];
-    }
-    payload.push({
-      name,
-      meta: PROGRAM_DATA.meta[name] || {},
-      views
-    });
-  }
-  try {
-    localStorage.setItem(IMPORT_LS_KEY, JSON.stringify(payload));
-  } catch (err) {
-    console.warn("Could not persist imported members", err);
-  }
-}
-
-function clearImportedFromData(name) {
-  importedMemberNames = importedMemberNames.filter((n) => n !== name);
-  PROGRAM_DATA.members = PROGRAM_DATA.members.filter((n) => n !== name);
-  delete PROGRAM_DATA.meta[name];
-  for (const c of PROGRAM_DATA.centers) delete PROGRAM_DATA.views[name + "::" + c];
-  delete memberSel[name];
-}
-
-/* ---- Import hardening: plain-text only ---- */
-const IMPORT_MAX_FILE_BYTES = 5 * 1024 * 1024;     // 5 MB upload cap
-const IMPORT_MAX_INFLATED_BYTES = 20 * 1024 * 1024; // 20 MB decompressed cap
-function escapeHTML(s) {
-  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-function cleanImportText(s, maxLen) {
-  return String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, maxLen || 200);
-}
-function sanitizeImportedRecord(rec) {
-  if (!rec || typeof rec !== "object") return null;
-  const name = cleanImportText(rec.name, 80).replace(/[\\/:*?"|`]/g, "").trim();
-  if (!name) return null;
-  const m = (rec.meta && typeof rec.meta === "object") ? rec.meta : {};
-  const meta = {
-    type: cleanImportText(m.type, 80), profile: cleanImportText(m.profile, 40), cross: cleanImportText(m.cross, 200),
-    defined: Array.isArray(m.defined) ? m.defined.filter((c) => PROGRAM_DATA.centers.indexOf(c) >= 0) : [],
-    note: "Imported from .docx"
-  };
-  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-  const side = (arr) => Array.isArray(arr) ? arr.map((x) => ({ line: num(x && x.line), planets: Array.isArray(x && x.planets) ? x.planets.map((p) => cleanImportText(p, 20)) : [] })) : undefined;
-  const oldViews = (rec.views && typeof rec.views === "object") ? rec.views : {};
-  const views = {};
-  for (const c of PROGRAM_DATA.centers) {
-    const v = oldViews[rec.name + "::" + c] || oldViews[name + "::" + c];
-    if (!v || typeof v !== "object") continue;
-    const blocks = [];
-    for (const b of (Array.isArray(v.blocks) ? v.blocks : [])) {
-      if (!b || typeof b !== "object") continue;
-      const nb = { g: num(b.g) };
-      const P = side(b.P), D = side(b.D);
-      if (P && P.length) nb.P = P;
-      if (D && D.length) nb.D = D;
-      if (b.ch && typeof b.ch === "object") nb.ch = { other: num(b.ch.other), name: cleanImportText(b.ch.name, 120), kind: cleanImportText(b.ch.kind, 40) };
-      blocks.push(nb);
-    }
-    views[name + "::" + c] = { status: v.status === "defined" ? "defined" : "open", blocks };
-  }
-  return { name, meta, views };
-}
-
-function applyImportedRecord(rec, selectIt) {
-  rec = sanitizeImportedRecord(rec);
-  if (!rec) return;
-  const name = rec.name;
-  if (!name) return;
-  if (BUILTIN_MEMBERS.indexOf(name) >= 0) {
-    throw new Error('"' + name + '" is a built-in member. Rename the chart or file and try again.');
-  }
-  // Replace existing import with same name
-  if (PROGRAM_DATA.members.indexOf(name) >= 0) clearImportedFromData(name);
-  PROGRAM_DATA.members.push(name);
-  importedMemberNames.push(name);
-  PROGRAM_DATA.meta[name] = rec.meta || {};
-  for (const [k, v] of Object.entries(rec.views || {})) {
-    PROGRAM_DATA.views[k] = v;
-  }
-  if (selectIt) memberSel[name] = true;
-}
-
-function loadImportedMembers() {
-  importedMemberNames = [];
-  let raw;
-  try { raw = localStorage.getItem(IMPORT_LS_KEY); } catch (e) { raw = null; }
-  if (!raw) return;
-  let list;
-  try { list = JSON.parse(raw); } catch (e) { return; }
-  if (!Array.isArray(list)) return;
-  for (const rec of list) {
-    try { applyImportedRecord(rec, false); } catch (e) { console.warn(e); }
-  }
-}
-
-function removeImportedMember(name) {
-  if (!isImportedMember(name)) return;
-  clearImportedFromData(name);
-  saveImportedMembers();
-  renderToggles();
-  updateStatus();
-  setImportStatus('Removed imported member "' + name + '".', false);
-}
-
-/* ---- .docx ZIP reader (store + deflate-raw) ---- */
-async function inflateRaw(bytes) {
-  if (typeof DecompressionStream === "undefined") {
-    throw new Error("This browser cannot decompress .docx (DecompressionStream missing). Try a newer Safari/Chrome.");
-  }
-  const ds = new DecompressionStream("deflate-raw");
-  const reader = new Blob([bytes]).stream().pipeThrough(ds).getReader();
-  const chunks = []; let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.length;
-    if (total > IMPORT_MAX_INFLATED_BYTES) {
-      try { await reader.cancel(); } catch (e) {}
-      throw new Error("That .docx is too large to import safely.");
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(total); let pos = 0;
-  for (const c of chunks) { out.set(c, pos); pos += c.length; }
-  return out;
-}
-
-async function unzipEntries(arrayBuffer) {
-  // Local helpers only — must NOT shadow zipStore's global u16/u32 writers used by buildDocx.
-  function readU16(view, off) { return view.getUint16(off, true); }
-  function readU32(view, off) { return view.getUint32(off, true); }
-  const bytes = new Uint8Array(arrayBuffer);
-  const view = new DataView(arrayBuffer);
-  if (bytes.length < 22 || readU32(view, 0) !== 0x04034b50) {
-    throw new Error("That file is not a valid .docx (Word) file.");
-  }
-  const isDoc = (n) => n.replace(/\\/g, "/").replace(/^\/+/, "").toLowerCase() === "word/document.xml";
-  // Locate an entry via the central directory (works for Word, Google Docs, Pages and
-  // files whose local headers use data descriptors with zero sizes).
-  let entry = null;
-  let eocd = -1;
-  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
-    if (readU32(view, i) === 0x06054b50) { eocd = i; break; }
-  }
-  if (eocd >= 0) {
-    const count = readU16(view, eocd + 10);
-    let p = readU32(view, eocd + 16);
-    for (let k = 0; k < count && p + 46 <= bytes.length; k++) {
-      if (readU32(view, p) !== 0x02014b50) break;
-      const nameLen = readU16(view, p + 28), extraLen = readU16(view, p + 30), commLen = readU16(view, p + 32);
-      const name = new TextDecoder("utf-8").decode(bytes.subarray(p + 46, p + 46 + nameLen));
-      if (isDoc(name)) {
-        entry = { method: readU16(view, p + 10), compSize: readU32(view, p + 20), uncompSize: readU32(view, p + 24), local: readU32(view, p + 42) };
-        break;
-      }
-      p += 46 + nameLen + extraLen + commLen;
-    }
-  }
-  if (!entry) {
-    // Fallback: walk local headers (simple ZIPs without a readable central directory).
-    let offset = 0;
-    while (offset + 30 <= bytes.length && readU32(view, offset) === 0x04034b50) {
-      const compSize = readU32(view, offset + 18);
-      const nameLen = readU16(view, offset + 26), extraLen = readU16(view, offset + 28);
-      const name = new TextDecoder("utf-8").decode(bytes.subarray(offset + 30, offset + 30 + nameLen));
-      if (isDoc(name)) { entry = { method: readU16(view, offset + 8), compSize, uncompSize: readU32(view, offset + 22), local: offset }; break; }
-      offset += 30 + nameLen + extraLen + compSize;
-    }
-  }
-  if (!entry) return {};
-  const lo = entry.local;
-  if (lo + 30 > bytes.length || readU32(view, lo) !== 0x04034b50) throw new Error("Corrupt .docx (bad ZIP entry).");
-  const dataStart = lo + 30 + readU16(view, lo + 26) + readU16(view, lo + 28);
-  const dataEnd = dataStart + entry.compSize;
-  if (dataEnd > bytes.length) throw new Error("Corrupt .docx (truncated ZIP entry).");
-  if (entry.uncompSize > IMPORT_MAX_INFLATED_BYTES) throw new Error("That .docx is too large to import safely.");
-  const data = bytes.subarray(dataStart, dataEnd);
-  let out;
-  if (entry.method === 0) out = data.slice();
-  else if (entry.method === 8) out = await inflateRaw(data);
-  else throw new Error("Unsupported ZIP compression method " + entry.method + " in .docx.");
-  if (out.length > IMPORT_MAX_INFLATED_BYTES) throw new Error("That .docx is too large to import safely.");
-  return { "word/document.xml": out };
-}
-
-async function extractDocxPlainText(arrayBuffer) {
-  const files = await unzipEntries(arrayBuffer);
-  const xmlBytes = files["word/document.xml"];
-  if (!xmlBytes) throw new Error("Not a valid .docx (missing word/document.xml).");
-  const xml = new TextDecoder("utf-8").decode(xmlBytes);
-  // Convert Word XML to roughly plain text: paragraph breaks, then strip tags
-  let text = xml
-    .replace(/<\/w:p>/g, "\n")
-    .replace(/<w:tab\/>/g, "\t")
-    .replace(/<w:br\/>/g, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, n) => String.fromCharCode(parseInt(n, 16)));
-  return text;
-}
-
-const PLANET_NAMES = [
-  "North Node", "South Node", "True Node", "Mean Node",
-  "Sun", "Earth", "Moon", "Mercury", "Venus", "Mars",
-  "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto",
-  "NN", "SN", "Node"
-];
-const PLANET_ALIAS = {
-  NN: "North Node", SN: "South Node", "True Node": "North Node", "Mean Node": "North Node", Node: "North Node"
-};
-
-function normalizePlanet(p) {
-  if (!p) return null;
-  const t = p.replace(/\s+/g, " ").trim();
-  if (PLANET_ALIAS[t]) return PLANET_ALIAS[t];
-  return t;
-}
-
-function parseGateLineToken(token) {
-  // HD often writes gate.line or gate.linecolor (e.g. 32.4 or 32.54 → gate 32 line 5).
-  const m = String(token).trim().match(/^(\d{1,2})(?:\.(\d)(\d*)?(?:\.\d+)*)?$/);
-  if (!m) return null;
-  const gate = Number(m[1]);
-  if (gate < 1 || gate > 64) return null;
-  const lineNum = m[2] != null ? Number(m[2]) : 1;
-  if (lineNum < 1 || lineNum > 6) return null;
-  const lineKey = gate + "." + lineNum;
-  return { gate, line: lineKey, lineRaw: String(token).trim() };
-}
-
-// Split run-on chart text (one paragraph per person, e.g. "Dennis Type: ... Personality Sun 37.6 ...")
-// into the one-item-per-line form the parser expects.
-function normalizeChartText(text) {
-  const planetAlt = PLANET_NAMES.slice().sort((a, b) => b.length - a.length).join("|");
-  const keyRe = new RegExp("[,;]?\\s+(?=(?:Type|Cross|Profile|Definition|Variable|Authority|Strategy)\\b\\s*:?|(?:Personality|Design)\\s+(?:" + planetAlt + "|Channels|Hanging)\\b)", "g");
-  return String(text || "").replace(/\r/g, "").split("\n").map((l) => {
-    const hits = (l.match(/\b(?:Personality|Design)\s+[A-Z][a-z]+(?:\s+Node)?\s+\d{1,2}\.\d/g) || []).length;
-    return hits >= 3 ? l.replace(/\u00a0/g, " ").replace(keyRe, "\n") : l;
-  }).join("\n");
-}
-
-// Split a document holding several people (each starting with a name line followed by "Type:").
-function splitChartPeople(text) {
-  const lines = normalizeChartText(text).split("\n").map((l) => l.trim()).filter((l) => l.length);
-  const starts = [];
-  for (let i = 0; i + 1 < lines.length; i++) {
-    if (/^type\s*:/i.test(lines[i + 1]) && !/[:\d]/.test(lines[i]) && lines[i].length < 80) starts.push(i);
-  }
-  if (starts.length < 2) return [lines.join("\n")];
-  return starts.map((st, k) => lines.slice(st, k + 1 < starts.length ? starts[k + 1] : lines.length).join("\n"));
-}
-
-function parseChartText(text, filename) {
-  text = normalizeChartText(text);
-  const lines = String(text || "").replace(/\r/g, "").split("\n").map((l) => l.replace(/\u00a0/g, " ").trim()).filter((l) => l.length);
-  let name = null;
-  let type = null;
-  let profile = null;
-  let cross = null;
-  let mode = null; // P or D
-  let pendingPlanet = null; // set by "Personality Sun" / "Design Earth" heading lines
-  const personality = [];
-  const design = [];
-
-  const planetAlt = PLANET_NAMES.slice().sort((a, b) => b.length - a.length).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  const actRe = new RegExp("^(?:(" + planetAlt + ")\\s+)?(\\d{1,2}(?:\\.\\d{1,2}){1,3}|\\d{1,2})(?:,?\\s+(?:in\\s+)?(Exalted|Detriment|Juxtaposed))*[,;.]?\\s*$", "i");
-  const sidePlanetRe = new RegExp("^(Personality|Design|Conscious|Unconscious)\\s+(" + planetAlt + ")\\s*$", "i");
-  const sidePlanetActRe = new RegExp("^(Personality|Design|Conscious|Unconscious)\\s+(" + planetAlt + ")\\s+(\\d{1,2}(?:\\.\\d{1,2}){1,3}|\\d{1,2})(?:,?\\s+(?:in\\s+)?(Exalted|Detriment|Juxtaposed))*[,;.]?\\s*$", "i");
-
-  function pushAct(side, planet, token) {
-    const gl = parseGateLineToken(token);
-    if (!gl) return false;
-    const item = { gate: gl.gate, line: gl.line, planets: planet ? [planet] : [] };
-    // Charts that list the same planet twice (summary + detail sections): keep the first.
-    if (planet && (side === "P" ? personality : design).some((x) => x.planets.indexOf(planet) >= 0)) return true;
-    if (side === "P") personality.push(item);
-    else design.push(item);
-    return true;
-  }
-
-  function sideFromWord(w) {
-    w = String(w || "").toLowerCase();
-    if (w === "personality" || w === "conscious") return "P";
-    if (w === "design" || w === "unconscious") return "D";
-    return null;
-  }
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-
-    if (/^(personality|design)\s+channels\b/i.test(line)) { pendingPlanet = null; mode = null; continue; }
-    if (/^(personality|design)\s+hanging\b/i.test(line)) { pendingPlanet = null; mode = null; continue; }
-    if (/^electromagnetic\s+channels\b/i.test(line)) { pendingPlanet = null; mode = null; continue; }
-    if (/^(rphy|phs)\b/i.test(line)) { pendingPlanet = null; mode = null; continue; }
-    if (/^(definition|variable)\s*:/i.test(line)) { pendingPlanet = null; continue; }
-
-    let m;
-    if ((m = line.match(/^(?:name|member)\s*[:\-–]\s*(.+)$/i))) { name = m[1].trim(); pendingPlanet = null; continue; }
-    if ((m = line.match(/^type\s*[:\-–]\s*(.+)$/i))) { type = m[1].trim(); pendingPlanet = null; continue; }
-    if ((m = line.match(/^profile\s*[:\-–]?\s*(\d.+)$/i))) {
-      profile = m[1].trim().replace(/\s*[\-–—]\s*/g, "/").replace(/\s*\/\s*/g, "/");
-      pendingPlanet = null;
-      continue;
-    }
-    if ((m = line.match(/^(?:(?:incarnation\s+)?cross)\s*[:\-–]\s*(.+)$/i))) { cross = m[1].trim(); pendingPlanet = null; continue; }
-
-    if ((m = line.match(sidePlanetActRe))) {
-      mode = sideFromWord(m[1]);
-      pendingPlanet = null;
-      pushAct(mode, normalizePlanet(m[2]), m[3]);
-      continue;
-    }
-
-    if ((m = line.match(sidePlanetRe))) {
-      mode = sideFromWord(m[1]);
-      pendingPlanet = normalizePlanet(m[2]);
-      continue;
-    }
-
-    if (/^(personality|conscious)\s*:?$/i.test(line)) { mode = "P"; pendingPlanet = null; continue; }
-    if (/^(design|unconscious)\s*:?$/i.test(line)) { mode = "D"; pendingPlanet = null; continue; }
-
-    let side = mode;
-    let rest = line;
-    if (/^personality\b/i.test(line) && !sidePlanetRe.test(line) && !sidePlanetActRe.test(line)) {
-      side = "P"; rest = line.replace(/^personality\b[:\-–\s]*/i, "");
-    } else if (/^design\b/i.test(line) && !sidePlanetRe.test(line) && !sidePlanetActRe.test(line)) {
-      side = "D"; rest = line.replace(/^design\b[:\-–\s]*/i, "");
-    }
-
-    if (pendingPlanet && side) {
-      const amPend = rest.match(actRe);
-      if (amPend && !amPend[1]) {
-        pushAct(side, pendingPlanet, amPend[2]);
-        pendingPlanet = null;
-        continue;
-      }
-    }
-
-    if (!side) {
-      if (!name && i === 0 && lines.length > 1 && /^type\s*:/i.test(lines[1]) && line.length < 80) { name = line.replace(/[:\d]/g, "").trim(); continue; }
-      if (!name && i === 0 && !/[:\d]/.test(line) && line.length < 80) {
-        name = line;
-      }
-      continue;
-    }
-
-    const am = rest.match(actRe);
-    if (!am) {
-      if (/^(Exalted|Detriment|Juxtaposed)$/i.test(rest)) continue;
-      continue;
-    }
-    const planet = normalizePlanet(am[1]) || pendingPlanet;
-    pendingPlanet = null;
-    pushAct(side, planet, am[2]);
-  }
-
-  if (!name) {
-    const base = String(filename || "Member").replace(/\.docx$/i, "").replace(/[_\-]+/g, " ").trim();
-    name = base || "Member";
-  }
-  name = cleanImportText(name, 80).replace(/[\\/:*?"<>|`]/g, "").trim() || "Member";
-
-  return { name, type: cleanImportText(type, 80), profile: cleanImportText(profile, 40), cross: cleanImportText(cross, 200), personality, design };
-}
-
-
-function mergeGateSide(map, gate, side, item) {
-  if (!map[gate]) map[gate] = { P: [], D: [] };
-  const arr = map[gate][side];
-  let found = arr.find((x) => x.line === item.line);
-  if (!found) {
-    found = { line: item.line, planets: [] };
-    arr.push(found);
-  }
-  for (const p of item.planets || []) {
-    if (found.planets.indexOf(p) < 0) found.planets.push(p);
-  }
-}
-
-function channelKindFromSides(ga, gb) {
-  const aP = !!(ga.P && ga.P.length), aD = !!(ga.D && ga.D.length);
-  const bP = !!(gb.P && gb.P.length), bD = !!(gb.D && gb.D.length);
-  if ((aP && !aD && bD && !bP) || (aD && !aP && bP && !bD)) return "Electromagnetic";
-  if ((aP || bP) && (aD || bD)) return "Personality and Design";
-  if (aP || bP) return "Personality";
-  if (aD || bD) return "Design";
-  return "defined";
-}
-
-function buildMemberBundle(parsed) {
-  const gateMap = {};
-  for (const item of parsed.personality) mergeGateSide(gateMap, item.gate, "P", item);
-  for (const item of parsed.design) mergeGateSide(gateMap, item.gate, "D", item);
-  const present = new Set(Object.keys(gateMap).map(Number));
-  if (!present.size) {
-    throw new Error("No Personality/Design gate activations found in that .docx.");
-  }
-
-  // completed channels
-  const channelsByGate = {}; // gate -> {other, name, kind}
-  for (const ch of CHANNEL_DATA.channels) {
-    const [a, b] = ch.gates;
-    if (present.has(a) && present.has(b)) {
-      const kind = channelKindFromSides(gateMap[a], gateMap[b]);
-      const infoA = { other: b, name: ch.name, kind };
-      const infoB = { other: a, name: ch.name, kind };
-      channelsByGate[a] = infoA;
-      channelsByGate[b] = infoB;
-    }
-  }
-
-  const definedCenters = new Set();
-  for (const ch of CHANNEL_DATA.channels) {
-    const [a, b] = ch.gates;
-    if (present.has(a) && present.has(b)) {
-      for (const c of (ch.centers || [])) definedCenters.add(normalizeCenterLabel(c));
-    }
-  }
-
-  const views = {};
-  for (const center of PROGRAM_DATA.centers) {
-    const centerGates = ((CENTER_REF.centers[center] && CENTER_REF.centers[center].gates) || []).slice().sort((x, y) => x - y);
-    const blocks = [];
-    for (const g of centerGates) {
-      if (!gateMap[g]) continue;
-      const block = { g };
-      if (gateMap[g].P.length) block.P = gateMap[g].P.map((x) => ({ line: x.line, planets: x.planets.slice() }));
-      if (gateMap[g].D.length) block.D = gateMap[g].D.map((x) => ({ line: x.line, planets: x.planets.slice() }));
-      if (channelsByGate[g]) block.ch = channelsByGate[g];
-      blocks.push(block);
-    }
-    const status = definedCenters.has(center) ? "defined" : "open";
-    views[parsed.name + "::" + center] = { status, blocks };
-  }
-
-  const meta = {
-    type: parsed.type || "",
-    profile: parsed.profile || "",
-    cross: parsed.cross || "",
-    defined: PROGRAM_DATA.centers.filter((c) => definedCenters.has(c)),
-    note: "Imported from .docx"
-  };
-  return { name: parsed.name, meta, views };
-}
-
-async function importMemberFromDocxFile(file) {
-  if (!file) throw new Error("No file selected.");
-  if (/\.[a-z0-9]{1,5}$/i.test(file.name || "") && !/\.docx$/i.test(file.name)) throw new Error("Please choose a Word chart file (.docx).");
-  if (file.size > IMPORT_MAX_FILE_BYTES) {
-    const msg = "That file is too large (" + (file.size / 1048576).toFixed(1) + " MB). Chart .docx files must be 5 MB or smaller.";
-    try { alert(msg); } catch (e) {}
-    throw new Error(msg);
-  }
-  const ab = await file.arrayBuffer();
-  const text = await extractDocxPlainText(ab);
-  const people = splitChartPeople(text);
-  if (people.length > 1) {
-    const added = [], skipped = [];
-    let last = null;
-    for (const chunk of people) {
-      try {
-        const parsed = parseChartText(chunk, file.name || "Member.docx");
-        const bundle = buildMemberBundle(parsed);
-        applyImportedRecord(bundle, true);
-        added.push(bundle.name); last = bundle;
-      } catch (e) { skipped.push(e && e.message ? e.message : String(e)); }
-    }
-    if (!added.length) throw new Error(skipped[0] || "No charts found in that .docx.");
-    saveImportedMembers();
-    renderToggles();
-    updateStatus();
-    setImportStatus("Added " + added.length + " members: " + added.join(", ") + "." + (skipped.length ? " Skipped " + skipped.length + ": " + skipped.join(" ") : ""), false);
-    return last;
-  }
-  const parsed = parseChartText(text, file.name || "Member.docx");
-  const bundle = buildMemberBundle(parsed);
-  applyImportedRecord(bundle, true);
-  saveImportedMembers();
-  renderToggles();
-  updateStatus();
-  setImportStatus('Added "' + bundle.name + '" (' + (parsed.personality.length + parsed.design.length) + " activations).", false);
-  return bundle;
-}
-
 function renderToggles() {
   const cb = document.getElementById("centerBox");
   const mb = document.getElementById("memberBox");
@@ -2529,28 +1986,11 @@ function renderToggles() {
   }
   for (const m of PROGRAM_DATA.members) {
     memberSel[m] = !!memberSel[m];
-    const wrap = document.createElement("div");
-    wrap.className = "member-wrap";
     const lab = document.createElement("label"); lab.className = "chk";
-    { const inp = document.createElement("input"); inp.type = "checkbox"; inp.dataset.m = m; lab.appendChild(inp); lab.appendChild(document.createTextNode(" " + m)); }
+    { const inp = document.createElement("input"); inp.type = "checkbox"; inp.autocomplete = "off"; inp.dataset.m = m; lab.appendChild(inp); lab.appendChild(document.createTextNode(" " + m)); }
     lab.querySelector("input").checked = memberSel[m];
     lab.querySelector("input").addEventListener("change", (e) => { memberSel[m] = e.target.checked; updateStatus(); });
-    wrap.appendChild(lab);
-    if (isImportedMember(m)) {
-      const rm = document.createElement("button");
-      rm.type = "button";
-      rm.className = "member-remove";
-      rm.setAttribute("aria-label", "Remove " + m);
-      rm.title = "Remove imported member";
-      rm.textContent = "×";
-      rm.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        removeImportedMember(m);
-      });
-      wrap.appendChild(rm);
-    }
-    mb.appendChild(wrap);
+    mb.appendChild(lab);
   }
   const typeBox = document.getElementById("typeBox");
   const indivBox = document.getElementById("indivBox");
@@ -2574,7 +2014,7 @@ function updateStatus() {
   const refMode = sc.length && !sm.length && !st.length && !sci.length;
   const circuitRefMode = !sm.length && (st.length || sci.length);
   if (!sc.length && !sm.length && !st.length && !sci.length) {
-    el.textContent = "Select centers for a gate reference, type/circuit toggles for a channel reference, or add members for a chart report.";
+    el.textContent = "Select centers for a gate reference, type/circuit toggles for a channel reference, or select members for a chart report.";
     return;
   }
   if (!refMode && !circuitRefMode && !sm.length) {
@@ -2786,36 +2226,12 @@ document.addEventListener("keydown", function(e) {
   });
 })();
 
-(function wireImportMember() {
-  const btn = document.getElementById("addMemberBtn");
-  const input = document.getElementById("memberFileInput");
-  if (!btn || !input) return;
-  btn.addEventListener("click", (e) => {
-    e.preventDefault();
-    setImportStatus("", false);
-    input.value = "";
-    input.click();
-  });
-  input.addEventListener("change", async () => {
-    const file = input.files && input.files[0];
-    if (!file) return;
-    try {
-      await importMemberFromDocxFile(file);
-    } catch (err) {
-      console.error(err);
-      setImportStatus((err && err.message) ? err.message : String(err), true);
-    }
-  });
-})();
 
 window.__CEP = {
   PROGRAM_DATA, CHANNEL_DATA, CENTER_REF, fitReportBlocks, buildDocx, buildPdf, buildReportBlocks, blockText,
   buildCenterReferenceBlocks, buildCircuitTypeReferenceBlocks, memberActivations,
-  parseChartText, buildMemberBundle, extractDocxPlainText, importMemberFromDocxFile,
-  removeImportedMember, saveImportedMembers, loadImportedMembers,
   prepareReportSelection, blocksToPlainText, reportTitleFromBlocks,
   runDocxReport, runPdfReport, runEmailReport, runDisplayReport,
-  get importedMemberNames() { return importedMemberNames.slice(); },
   get briefOnly() { return briefOnly; },
   set briefOnly(v) { briefOnly = !!v; const el = document.getElementById("briefOnly"); if (el) el.checked = briefOnly; }
 };
@@ -2824,7 +2240,7 @@ document.getElementById("tipClose").addEventListener("click", (e) => { e.prevent
 document.getElementById("tipDialog").addEventListener("click", (e) => {
   if (e.target === e.currentTarget) closeTip();
 });
-loadImportedMembers();
+try { localStorage.removeItem("cep_imported_members_v1"); } catch (e) {}
 renderToggles(); updateStatus();
 </script>
 </body>
