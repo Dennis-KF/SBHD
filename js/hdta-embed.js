@@ -1,8 +1,8 @@
 /**
  * SBHD embed helper for the HDTA preview iframe (#transit-app).
  * Listens only to messages from https://app.sbhd.net.
- * Sets the iframe height so the page scrolls as one, and honors
- * in-app scroll requests with the sticky menu offset.
+ * Caps the iframe to the visible window so the preview can scroll
+ * inside itself, without jumping the outer home page.
  */
 (function () {
   'use strict';
@@ -13,11 +13,12 @@
 
   frame.classList.add('transit-live');
   try {
-    frame.setAttribute('scrolling', 'no');
+    frame.setAttribute('scrolling', 'yes');
     frame.style.width = '100%';
     frame.style.border = '0';
-    frame.style.overflow = 'hidden';
+    frame.style.overflow = 'auto';
     frame.style.display = 'block';
+    frame.style.webkitOverflowScrolling = 'touch';
     if (!frame.style.minHeight) frame.style.minHeight = '640px';
   } catch (e) {}
 
@@ -29,13 +30,21 @@
     return Math.max(80, Math.ceil(bottom) + 12);
   }
 
+  function maxFrameHeight() {
+    var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    return Math.max(640, Math.ceil(vh - navOffset() - 16));
+  }
+
   function setHeight(height) {
     var h = Math.ceil(Number(height) || 0);
     if (h < 200) return;
     if (h > 80000) h = 80000;
+    var cap = maxFrameHeight();
+    if (h > cap) h = cap;
     frame.style.height = h + 'px';
-    frame.style.maxHeight = 'none';
-    frame.style.overflow = 'hidden';
+    frame.style.maxHeight = cap + 'px';
+    frame.style.overflow = 'auto';
+    try { frame.setAttribute('scrolling', 'yes'); } catch (e) {}
     // If the visitor landed on a transit hash, keep the heading under the menu
     // after the iframe grows.
     try {
@@ -73,7 +82,7 @@
       return;
     }
     if (type === 'hdta-embed-scroll' || type === 'transit-ask-position' || type === 'transit-scroll') {
-      scrollToFrameY(data.top, data.behavior || 'auto');
+      // The preview scrolls inside the iframe. Do not move the outer page.
       return;
     }
     if (type === 'showJoinModal') {
