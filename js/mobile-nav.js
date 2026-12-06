@@ -82,7 +82,9 @@
             '  background: #ffffff !important;',
             '  background-color: #ffffff !important;',
             '}',
-            'body { padding-top: 72px !important; }',
+            'html { scroll-padding-top: var(--sbhd-nav-h, 160px); }',
+            'body { padding-top: var(--sbhd-nav-h, 72px) !important; }',
+            '#daily-transit-reports, #after-uploaded-daily, section[id], div[id], h2[id] { scroll-margin-top: var(--sbhd-nav-h, 160px); }',
             /* Mobile / tablet only */
             '@media (max-width: 1023px) {',
             '  .desktop-nav-links {',
@@ -96,9 +98,9 @@
             '  }',
             '  #mobile-nav a {',
             '    display: block !important;',
-            '    padding: 14px 12px !important;',
+            '    padding: clamp(0.8rem, 0.65rem + 0.5vw, 1.05rem) 0.85rem !important;',
             '    min-height: 48px !important;',
-            '    font-size: 17px !important;',
+            '    font-size: clamp(1.05rem, 0.95rem + 0.6vw, 1.25rem) !important;',
             '    pointer-events: auto !important;',
             '  }',
             '  nav.hd-nav, nav.top-nav {',
@@ -153,10 +155,26 @@
         }, true);
     }
 
+    function syncNavOffset() {
+        var nav = document.querySelector('nav.hd-nav, nav.top-nav');
+        var h = 72;
+        if (nav) {
+            var box = nav.getBoundingClientRect();
+            if (box && box.height) h = Math.ceil(box.height);
+        }
+        document.documentElement.style.setProperty('--sbhd-nav-h', h + 'px');
+    }
+
     function onReady() {
         injectStyles();
         restoreDesktopNav();
         bindMobileDrawerLinks();
+        syncNavOffset();
+        if (!window.__sbhdNavOffsetBound) {
+            window.__sbhdNavOffsetBound = true;
+            window.addEventListener('resize', syncNavOffset);
+            window.addEventListener('orientationchange', function () { setTimeout(syncNavOffset, 50); });
+        }
         if (!isNarrow()) {
             restoreDesktopNav();
             closeMobileNav();

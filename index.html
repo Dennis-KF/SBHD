@@ -684,7 +684,7 @@
       /* iOS-safe document scroll — never use overflow:visible on html/body */
       html {
         scroll-behavior: smooth;
-        scroll-padding-top: 150px;
+        scroll-padding-top: var(--sbhd-nav-h, 160px);
         overflow-x: hidden;
         overflow-y: auto;
         height: auto;
@@ -761,7 +761,7 @@
       }
 
       section[id], div[id] {
-        scroll-margin-top: 150px;
+        scroll-margin-top: var(--sbhd-nav-h, 160px);
       }
 
       /* Mobile / tablet: hamburger only */
@@ -808,7 +808,7 @@
       }
       #daily-transit-reports {
         /* Keep the heading just under the fixed menu instead of hiding the menu. */
-        scroll-margin-top: 160px;
+        scroll-margin-top: var(--sbhd-nav-h, 160px);
       }
 
       .policy-content a {
