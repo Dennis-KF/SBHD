@@ -807,13 +807,8 @@
         scroll-margin-top: 0;
       }
       #daily-transit-reports {
-        scroll-margin-top: 0;
-      }
-      /* Green-link landing only: the fixed menu must not sit above the heading. */
-      html.sbhd-daily-top nav.hd-nav,
-      html.sbhd-daily-top nav.hd-nav * {
-        visibility: hidden !important;
-        pointer-events: none !important;
+        /* Keep the heading just under the fixed menu instead of hiding the menu. */
+        scroll-margin-top: 160px;
       }
 
       .policy-content a {
@@ -3195,10 +3190,10 @@
                     if (userMoved) return;
                     var heading = document.getElementById(GREEN);
                     if (!heading) return;
-                    document.documentElement.classList.add('sbhd-daily-top');
+                    document.documentElement.classList.remove('sbhd-daily-top');
                     var range = document.createRange();
                     range.selectNodeContents(heading);
-                    var y = range.getBoundingClientRect().top + window.pageYOffset;
+                    var y = range.getBoundingClientRect().top + window.pageYOffset - navBottom();
                     window.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
                     return;
                 }
