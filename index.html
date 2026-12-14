@@ -144,7 +144,7 @@
             border-color: var(--color-border);
         }
 
-        .type-generator { background-color: #F4A261; color: white; }
+        .type-generator { background-color: #0E7490; color: white; }
         .type-mg { background-color: #E76F51; color: white; }
         .type-manifestor { background-color: #2A9D8F; color: white; }
         .type-projector { background-color: #6D597A; color: white; }
@@ -238,13 +238,13 @@
             box-shadow: 0 0 0 5px rgba(185, 28, 28, 0.35), 0 6px 12px -2px rgb(0 0 0 / 0.15);
         }
 
-        /* Orange for Generator */
-        .btn-orange-type { border-color: #c2410f; color: #c2410f; }
+        /* Ocean Teal for Generator (was orange) */
+        .btn-orange-type { border-color: #0E7490; color: #0E7490; }
         .btn-orange-type.active {
-            background-color: #c2410f;
-            border-color: #c2410f;
+            background-color: #0E7490;
+            border-color: #0E7490;
             color: white;
-            box-shadow: 0 0 0 5px rgba(194, 65, 15, 0.35), 0 6px 12px -2px rgb(0 0 0 / 0.15);
+            box-shadow: 0 0 0 5px rgba(14, 116, 144, 0.35), 0 6px 12px -2px rgb(0 0 0 / 0.15);
         }
 
         /* Green for Manifestor */
@@ -1198,7 +1198,7 @@
                         </div>
                         
                         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3" id="type-explorer">
-                            <button onclick="selectType(this, 'generator')" class="type-explorer-btn px-4 py-3 text-sm border border-[#D9D0B8] hover:border-[#F4A261] hover:bg-white rounded-2xl text-left transition flex flex-col">
+                            <button onclick="selectType(this, 'generator')" class="type-explorer-btn px-4 py-3 text-sm border border-[#D9D0B8] hover:border-[#0E7490] hover:bg-white rounded-2xl text-left transition flex flex-col">
                                 <span class="font-semibold">I wait to respond</span>
                                 <span class="text-xs text-[#8B7A5E]">and then I have endless energy</span>
                             </button>
@@ -1585,7 +1585,7 @@
             <!-- Selectable person buttons (pills/card-like) - horizontal scroll on small screens -->
             <div class="flex gap-2 overflow-x-auto pb-3 mb-6 -mx-1 px-1 testimonial-buttons">
                 <button id="btn-dennis-f" class="person-btn btn-red-type flex items-center gap-1.5" onclick="showTestimonial('dennis-f')"><span class="w-2 h-2 rounded-full bg-[#b91c1c] flex-shrink-0"></span>Dennis F</button>
-                <button id="btn-eike-o" class="person-btn btn-orange-type flex items-center gap-1.5" onclick="showTestimonial('eike-o')"><span class="w-2 h-2 rounded-full bg-[#c2410f] flex-shrink-0"></span>Eike O</button>
+                <button id="btn-eike-o" class="person-btn btn-orange-type flex items-center gap-1.5" onclick="showTestimonial('eike-o')"><span class="w-2 h-2 rounded-full bg-[#0E7490] flex-shrink-0"></span>Eike O</button>
                 <button id="btn-judy-b" class="person-btn btn-red-type flex items-center gap-1.5" onclick="showTestimonial('judy-b')"><span class="w-2 h-2 rounded-full bg-[#b91c1c] flex-shrink-0"></span>Judy B</button>
                 <button id="btn-teresa-s" class="person-btn btn-green-type flex items-center gap-1.5" onclick="showTestimonial('teresa-s')"><span class="w-2 h-2 rounded-full bg-[#166534] flex-shrink-0"></span>Teresa S</button>
                 <button id="btn-milena-b" class="person-btn btn-brown-type flex items-center gap-1.5" onclick="showTestimonial('milena-b')"><span class="w-2 h-2 rounded-full bg-[#854d0e] flex-shrink-0"></span>Milena B</button>
@@ -1729,7 +1729,7 @@
                     </ul>
                 </div>
                 <div class="report-card bg-white border border-[var(--color-border)] rounded-3xl p-6 md:p-8">
-                    <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mb-4">
+                    <div class="w-10 h-10 rounded-full bg-[#E0F2F1] text-[#0E7490] flex items-center justify-center mb-4">
                         <i class="fa-solid fa-clock"></i>
                     </div>
                     <h3 class="text-2xl tracking-tight mb-4 font-semibold">Transit &amp; Timing Reports</h3>
@@ -1857,10 +1857,10 @@
 
                 <!-- Event 2 -->
                 <div class="event-card bg-white border border-[var(--color-border)] rounded-3xl overflow-hidden cursor-pointer" role="button" tabindex="0" data-event-modal="gate" aria-label="Request info for Gate and Line Deep Dive">
-                    <div class="h-2 bg-amber-600"></div>
+                    <div class="h-2 bg-[#0E7490]"></div>
                     <div class="p-5 md:p-7">
                         <div class="flex items-center justify-between mb-5">
-                            <span class="text-xs px-3 py-1 rounded-full bg-amber-100 text-amber-700 font-medium">TO BE ANNOUNCED</span>
+                            <span class="text-xs px-3 py-1 rounded-full bg-[#E0F2F1] text-[#0E7490] font-medium">TO BE ANNOUNCED</span>
                             <span class="text-xs"><a href="mailto:sbfun@cox.net" onclick="event.stopPropagation()" class="text-[#8B7A5E] hover:text-[var(--color-gold)]">Contact Dennis</a></span>
                         </div>
                         <h3 class="font-semibold text-2xl tracking-tight mb-2">Gate &amp; Line Deep Dive</h3>
