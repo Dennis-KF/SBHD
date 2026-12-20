@@ -2031,7 +2031,7 @@
     <!-- Footer -->
         <footer class="bg-[var(--color-navy)] text-[var(--color-cream)] py-8">
         <div class="max-w-6xl mx-auto px-6 text-center text-sm">
-            <p class="text-[var(--color-gold)]">&copy; 2026 SBHD.NET. All rights reserved.</p>
+            <p class="text-[var(--color-gold)]">&copy; <span class="sbhd-copy-year">2026</span> SBHD.NET. All rights reserved.</p>
             <p class="mt-2">
                 Contact: Dennis Fried •
                 <a href="mailto:sbfun@cox.net" class="hover:text-[var(--color-gold)]">sbfun@cox.net</a>
@@ -3240,5 +3240,6 @@
             else document.addEventListener('DOMContentLoaded', schedule);
         })();
     </script>
+    <script>(function(){var y=String(new Date().getFullYear()||2026);document.querySelectorAll('.sbhd-copy-year').forEach(function(e){e.textContent=y;});})();</script>
 </body>
 </html>
